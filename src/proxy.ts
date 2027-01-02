@@ -25,7 +25,9 @@ function isPrivatePath(pathname: string): boolean {
   return hidden || privateExtension.test(path) || debugPath.test(path);
 }
 
-function buildStrictReportOnlyCsp(nonce: string, useUpgradeInsecure: boolean): string {
+// next.config.ts sets upgrade-insecure-requests on the enforced production policy.
+// Browsers ignore it and report an error in a report-only policy.
+function buildStrictReportOnlyCsp(nonce: string): string {
   return [
     "default-src 'none'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
@@ -40,7 +42,6 @@ function buildStrictReportOnlyCsp(nonce: string, useUpgradeInsecure: boolean): s
     "form-action 'self'",
     "object-src 'none'",
     "require-trusted-types-for 'script'",
-    ...(useUpgradeInsecure ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }
 
@@ -64,10 +65,7 @@ function applyDynamicSecurityHeaders(
   // Header #2 (Report-Only): Nonce + strict-dynamic + Trusted Types (zero unsafe-inline/unsafe-eval).
   if (!options?.skipReportOnlyCsp && !pathname.startsWith("/.well-known/")) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-    response.headers.set(
-      "Content-Security-Policy-Report-Only",
-      buildStrictReportOnlyCsp(nonce, isProd && !isLocal),
-    );
+    response.headers.set("Content-Security-Policy-Report-Only", buildStrictReportOnlyCsp(nonce));
   }
 
   // Header #5: no-referrer on invitation tokens and auth/reset surfaces.

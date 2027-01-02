@@ -60,6 +60,23 @@ test("Report-Only nonce CSP rotates per request and excludes unsafe-inline/unsaf
   assert.notEqual(ro1, ro2);
 });
 
+test("HTTPS upgrades belong only to the enforced production policy", async () => {
+  const response = proxy(
+    new NextRequest("https://meridian.example/sign-in", { headers: { host: "meridian.example" } }),
+  );
+  const reportOnly = response.headers.get("content-security-policy-report-only");
+  assert.ok(reportOnly);
+  assert.doesNotMatch(reportOnly, /upgrade-insecure-requests/);
+
+  const root = (await nextConfig.headers!()).find((rule) => rule.source === "/(.*)");
+  const enforced = root?.headers.find((header) => header.key === "Content-Security-Policy");
+  assert.ok(enforced);
+  assert.equal(
+    enforced.value.includes("upgrade-insecure-requests"),
+    process.env.VERCEL_ENV === "production",
+  );
+});
+
 test("Sensitive routes enforce no-referrer and strict private no-store caching", () => {
   for (const path of ["/invite/abc", "/sign-in", "/sign-up", "/api/auth/get-session"]) {
     const res = proxy(new NextRequest("https://meridian.example" + path));
